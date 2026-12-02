@@ -101,13 +101,84 @@ function solgryn_late_clear_shots() {
 }
 
 function solgryn_late_scatter(_count) {
+    var _last = noone;
     repeat (_count) {
-        // G863 seeds the accumulators before G1027 applies the randomized position.
-        var _shot = solgryn_early_shot(13, 2418, irandom(359), 0, 0.5, 105 / 255);
+        // G863 creates the warning on Fusion layer 5, outside the player's Game layer.
+        // It seeds the accumulators before G1027 applies the randomized position.
+        var _shot = solgryn_early_shot(13, 2418, irandom(359), 0, 0.5, 105 / 255, false);
+        _last = _shot;
         _shot.shot_origin_x += irandom(619);
         _shot.shot_origin_y += irandom(454);
         with (_shot) {
             solgryn_early_move_projectile();
+        }
+    }
+    return _last;
+}
+
+function solgryn_late_replace_scatter(_count) {
+    // G867 runs Destroy once before entering the "shotss" fast loop. Fusion's nested
+    // actions replace the current Active 43 selection, so Destroy does not clear the old wave.
+    var _head = noone;
+    var _newest = -1;
+    var _selected = 0;
+    with (obj_solgryn_early_hazard) {
+        if (shot_kind == SolgrynEarlyShot.Projectile) {
+            ++_selected;
+            if (shot_order > _newest) {
+                _head = id;
+                _newest = shot_order;
+            }
+        }
+    }
+    with (obj_solgryn_early_effect) {
+        if (shot_kind == SolgrynEarlyShot.Projectile || shot_kind == SolgrynEarlyShot.ProjectileDecay) {
+            ++_selected;
+            if (shot_order > _newest) {
+                _head = id;
+                _newest = shot_order;
+            }
+        }
+    }
+    if (_head != noone) {
+        with (_head) {
+            if (shot_kind == SolgrynEarlyShot.Projectile) {
+                solgryn_early_shot_decay();
+            }
+        }
+    }
+    var _last = solgryn_late_scatter(_count);
+    if (_selected > 1 && _last != noone) {
+        // The pending Destroy repeat resolves the last fast-loop creation, then stops.
+        with (_last) {
+            solgryn_early_shot_decay();
+        }
+    }
+}
+
+function solgryn_late_release_scatter() {
+    // G865/G869 move Active 43 to Game when the warning becomes opaque and starts moving.
+    with (obj_solgryn_early_effect) {
+        if (shot_kind == SolgrynEarlyShot.Projectile) {
+            var _shot = solgryn_early_shot(x, y, shot_direction, shot_speed, image_xscale, image_alpha);
+            _shot.shot_origin_x = shot_origin_x;
+            _shot.shot_origin_y = shot_origin_y;
+            _shot.shot_age = shot_age;
+            _shot.shot_drift = shot_drift;
+            _shot.shot_accel = shot_accel;
+            // Keep Fusion's creation order across the port's effect/hazard representation change.
+            _shot.shot_order = shot_order;
+            _shot.image_index = image_index;
+            _shot.image_yscale = image_yscale;
+            _shot.image_blend = image_blend;
+            instance_destroy();
+        }
+    }
+    with (obj_solgryn_early_hazard) {
+        if (shot_kind == SolgrynEarlyShot.Projectile) {
+            shot_speed = 1;
+            image_alpha = 1;
+            layer = layer_get_id("Boss");
         }
     }
 }
@@ -153,18 +224,10 @@ function solgryn_late_final_step(_player, _age) {
             break;
         case 15780:
         case 16110:
-            with (obj_solgryn_early_hazard) {
-                if (shot_kind == SolgrynEarlyShot.Projectile) {
-                    shot_speed = 1;
-                    image_alpha = 1;
-                    layer = layer_get_id("Boss");
-                }
-            }
+            solgryn_late_release_scatter();
             break;
         case 15950:
-            // G867 starts the first scatter's Disappearing animation as the second set appears.
-            solgryn_late_clear_shots();
-            solgryn_late_scatter(100);
+            solgryn_late_replace_scatter(100);
             break;
         case 16310:
             target_x = 555;
@@ -184,7 +247,8 @@ function solgryn_late_final_step(_player, _age) {
     if (_age >= 15120 && _age <= 15305) {
         var _count = 1 + (_age >= 15180) + (_age >= 15250);
         repeat (_count) {
-            solgryn_early_explosion(4 + irandom(629), 2891, "Flame Floor");
+            // G843/G845/G846 create these on Fusion layer 5, separate from the player's Game layer.
+            solgryn_early_explosion(4 + irandom(629), 2891, "Flame Floor", false);
         }
         // G844 counts elapsed time only during the fire eruption.
         late_floor_burst_us -= delta_time;

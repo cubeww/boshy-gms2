@@ -27,6 +27,7 @@ function solgryn_early_ordnance_init() {
     shot_animation_rate = 0;
     shot_origin_x = x;
     shot_origin_y = y;
+    shot_order = -1;
 }
 
 function solgryn_early_ordnance(_x, _y, _sprite, _kind, _layer, _hazard, _additive = false) {
@@ -38,9 +39,11 @@ function solgryn_early_ordnance(_x, _y, _sprite, _kind, _layer, _hazard, _additi
     return _ordnance;
 }
 
-function solgryn_early_shot(_x, _y, _angle, _speed, _scale = 1, _alpha = 1) {
+function solgryn_early_shot(_x, _y, _angle, _speed, _scale = 1, _alpha = 1, _hazard = true) {
+    static _next_order = 0;
     var _shot = solgryn_early_ordnance(_x, _y, spr_solgryn_early_shot,
-        SolgrynEarlyShot.Projectile, "Attack Effects", true);
+        SolgrynEarlyShot.Projectile, "Attack Effects", _hazard);
+    _shot.shot_order = _next_order++;
     _shot.shot_direction = _angle;
     _shot.shot_speed = _speed;
     _shot.image_angle = _angle;
@@ -65,6 +68,7 @@ function solgryn_early_shot_decay() {
     _effect.shot_speed = shot_speed;
     _effect.shot_drift = shot_drift;
     _effect.shot_accel = shot_accel;
+    _effect.shot_order = shot_order;
     // G1027 still writes the scripted position after a Destroy action starts slot 4.
     with (_effect) {
         solgryn_early_move_projectile();

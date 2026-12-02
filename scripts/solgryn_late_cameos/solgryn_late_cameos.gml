@@ -79,9 +79,11 @@ function solgryn_cameo_draw_blur() {
     var _width = sprite_get_width(sprite_index);
     var _height = sprite_get_height(sprite_index);
     var _uv_width = (_uv[2] - _uv[0]) / _uv[6];
-    var _uv_height = (_uv[3] - _uv[1]) / _uv[7];
-    var _u = _uv[0] - _uv[4] * _uv_width / _width;
-    var _v = _uv[1] - _uv[5] * _uv_height / _height;
+    // Textured primitives map local UVs into the sprite's atlas crop automatically.
+    var _u = -_uv[4] / (_width * _uv[6]);
+    var _v = -_uv[5] / (_height * _uv[7]);
+    var _u_end = _u + 1 / _uv[6];
+    var _v_end = _v + 1 / _uv[7];
 
     // Draw the untrimmed canvas so samples can extend beyond the sprite's atlas crop.
     var _left = -sprite_get_xoffset(sprite_index) * image_xscale;
@@ -97,11 +99,11 @@ function solgryn_cameo_draw_blur() {
     draw_vertex_texture_color(x + _left * _cos + _top * _sin, y - _left * _sin + _top * _cos,
         _u, _v, image_blend, image_alpha);
     draw_vertex_texture_color(x + _right * _cos + _top * _sin, y - _right * _sin + _top * _cos,
-        _u + _uv_width, _v, image_blend, image_alpha);
+        _u_end, _v, image_blend, image_alpha);
     draw_vertex_texture_color(x + _left * _cos + _bottom * _sin, y - _left * _sin + _bottom * _cos,
-        _u, _v + _uv_height, image_blend, image_alpha);
+        _u, _v_end, image_blend, image_alpha);
     draw_vertex_texture_color(x + _right * _cos + _bottom * _sin, y - _right * _sin + _bottom * _cos,
-        _u + _uv_width, _v + _uv_height, image_blend, image_alpha);
+        _u_end, _v_end, image_blend, image_alpha);
     draw_primitive_end();
     shader_reset();
 }
@@ -271,7 +273,7 @@ function solgryn_cameo_kitty(_actor) {
     _actor.y += _age <= 50 ? 9 : 5;
     if (_age == 56) {
         var _laser = solgryn_cameo_spawn(SolgrynGuest.KittyLaser, spr_solgryn_late_cameos_kitty_laser_thin,
-            307, _actor.y, true);
+            307, _actor.y, false);
         _laser.guest_blend = bm_add;
         _laser.guest_hold_image = true;
     }
@@ -289,6 +291,15 @@ function solgryn_cameo_kitty_laser(_actor) {
         _actor.image_index = _frame < 10 ? _frame : 5 + (_frame - 5) mod 5;
     } else if (_age <= 60) {
         if (_age == 51) {
+            // Fusion separates the warning from the player by layer until G1246 fires it.
+            var _beam = instance_create_layer(_actor.x, _actor.y, _actor.layer,
+                obj_solgryn_late_cameos_hazard);
+            _beam.guest_kind = SolgrynGuest.KittyLaser;
+            _beam.guest_age = _age;
+            _beam.guest_hold_image = true;
+            _beam.guest_blend = _actor.guest_blend;
+            instance_destroy(_actor);
+            _actor = _beam;
             solgryn_cameo_pose(_actor, spr_solgryn_late_cameos_kitty_laser);
             // G1246 returns the firing beam from the foreground warning layer to Game.
             _actor.depth = layer_get_depth("Player") - 1;
@@ -306,6 +317,7 @@ function solgryn_cameo_kitty_laser(_actor) {
         _decay.guest_fade_from = _decay.guest_life;
         instance_destroy(_actor);
     }
+    return _actor;
 }
 
 function solgryn_cameo_small_mario(_actor) {
@@ -702,7 +714,8 @@ function solgryn_late_cameos_step(_player, _fight_age) {
                 solgryn_cameo_kitty(_actor);
                 break;
             case SolgrynGuest.KittyLaser:
-                solgryn_cameo_kitty_laser(_actor);
+                _actor = solgryn_cameo_kitty_laser(_actor);
+                cameo_actors[_index] = _actor;
                 break;
             case SolgrynGuest.SmallMario:
                 solgryn_cameo_small_mario(_actor);
