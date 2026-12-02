@@ -2,6 +2,12 @@ I Wanna Be The Boshy
 Changelog
 ==========
 
+v0.9.1
+------
+- Fixed an unexpected effect before the Ryu boss fight.
+- Fixed Solgryn warning collisions and overlapping bullet waves.
+- Fixed distorted Biollante and Mario sprites during the Solgryn fight.
+
 v0.9.0
 ------
 First public release of the GameMaker port.
